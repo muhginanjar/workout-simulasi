@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>GerakQuest — Latihan Jadi Petualangan</title>
+  <meta name="description" content="Panduan workout lengkap berbasis gamifikasi: di rumah, gym, kalistenik, angkat beban, HIIT, lari, bersepeda, mobilitas — dari pemanasan sampai pendinginan.">
+  <meta name="theme-color" content="#0f1115">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <a href="#/beranda" class="brand"><span>🔥</span> Gerak<b>Quest</b></a>
+    <nav class="nav">
+      <a href="#/beranda" data-nav="beranda"><span>🏠</span>Beranda</a>
+      <a href="#/latihan" data-nav="latihan"><span>🏋️</span>Latihan</a>
+      <a href="#/pustaka" data-nav="pustaka"><span>📚</span>Pustaka</a>
+      <a href="#/kardio" data-nav="kardio"><span>🏃</span>Kardio</a>
+      <a href="#/saya" data-nav="saya"><span>👤</span>Saya</a>
+    </nav>
+    <p class="side-foot">Latihan rutin, level naik. 💪</p>
+  </aside>
+
+  <header class="topbar">
+    <a href="#/beranda" class="brand mobile-only"><span>🔥</span> Gerak<b>Quest</b></a>
+    <div id="topstats" class="topstats"></div>
+  </header>
+
+  <main id="view" class="view" aria-live="polite"></main>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <noscript><p style="padding:2rem">GerakQuest membutuhkan JavaScript agar dapat berjalan.</p></noscript>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
