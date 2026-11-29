@@ -400,3 +400,38 @@ body.playing { overflow: hidden; }
   .hero-xp { min-width: 0; }
   .toasts { top: auto; bottom: 5.5rem; right: .75rem; left: .75rem; max-width: none; }
 }
+
+/* ---------- Figur animasi ---------- */
+.fig { display: block; width: 100%; height: auto; --fg: var(--text); --c2: var(--c, var(--accent)); }
+.fig .limb, .fig .torso { stroke: var(--fg); stroke-width: 6.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.fig .torso { stroke-width: 8; }
+.fig .far { stroke: color-mix(in srgb, var(--fg) 40%, transparent); }
+.fig .head { fill: var(--fg); }
+.fig .eye { fill: var(--card); }
+.fig .ground { stroke: var(--line); stroke-width: 2; stroke-linecap: round; }
+.fig .prop { stroke: var(--muted); stroke-width: 2.5; fill: none; stroke-linecap: round; }
+.fig .prop.thick { stroke-width: 4; }
+.fig .propfill { fill: color-mix(in srgb, var(--muted) 70%, transparent); }
+.fig .plate, .fig .weight { fill: var(--c2); stroke: var(--fg); stroke-width: 1.5; }
+.fig .weight.far { opacity: .45; }
+.fig .wheel { stroke: var(--muted); stroke-width: 3; fill: none; }
+.fig .cable { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.fig .mat { fill: color-mix(in srgb, var(--c2) 45%, transparent); }
+.fig.thumb { width: 100%; max-height: 110px; background: color-mix(in srgb, var(--c) 8%, var(--card2)); border-radius: 12px; margin-bottom: .3rem; }
+.exfig { background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--c) 16%, var(--card2)), var(--card2)); border-radius: 18px; margin: 0 0 .9rem; padding: .3rem; }
+.exfig .fig { max-height: 260px; }
+.exhead .exbig { width: 54px !important; height: 54px !important; font-size: 1.9rem !important; }
+.quick { margin-top: 1rem; border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: none; }
+.pl-fig { width: min(320px, 78vw); border-radius: 26px; background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--c) 22%, var(--card)), transparent 72%); }
+.upfig { width: 96px; flex-shrink: 0; background: var(--card2); border-radius: 12px; }
+.autopill { cursor: pointer; font-size: .78rem; }
+.player.over .ring-fg { stroke: var(--good); }
+.player.over #pl-time { color: var(--good); }
+.player.over .pl-target .ring { animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(1.04); } }
+.loglist { list-style: none; padding: 0; margin: .4rem 0; text-align: left; font-size: .86rem; }
+.loglist li { display: flex; justify-content: space-between; gap: .8rem; padding: .3rem 0; border-bottom: 1px dashed var(--line); }
+.loglist b { text-align: right; }
+.logbox { background: var(--card2); border-radius: 14px; padding: .7rem .9rem; margin: .6rem 0; }
+.hlog summary { cursor: pointer; font-size: .8rem; color: var(--accent); margin-top: .2rem; }
+@media (max-height: 760px) { .pl-fig { width: min(230px, 60vw); } }

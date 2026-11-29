@@ -12,7 +12,12 @@ Website panduan workout berbahasa Indonesia dengan gamifikasi. Situs statis (HTM
 - **Pencatat kardio** untuk lari, sepeda, jalan, dan renang (pace, kecepatan, kalori).
 
 ## Player workout berpemandu
-Ada timer hitung mundur, bunyi beep, aba-aba suara (opsional), penghitung repetisi, input beban (kg), waktu istirahat yang bisa ditambah atau dilewati, preview gerakan berikutnya, dan layar tetap menyala selama latihan.
+- **Animasi stick-figure** untuk semua 121 gerakan (`js/anim.js`, SVG, tanpa gambar eksternal)
+- **Countdown** dengan bunyi "tik" tiap detik, beep 3-2-1, dan bunyi selesai. Target waktu bisa diubah ±5 detik
+- **Mode Auto / Manual**: Auto langsung lanjut saat waktu habis. Manual terus menghitung waktu ekstra ("lebih lama!") sampai kamu tekan **Selesai**
+- **Hasil tercatat** per set (detik bertahan, repetisi, beban kg), tampil di ringkasan & riwayat, dan masuk rekor pribadi (termasuk "tahan terlama")
+- **Latihan satu gerakan**: dari Pustaka, atur sendiri set × detik/repetisi + istirahat lalu langsung mulai
+- Aba-aba suara (opsional), istirahat bisa ditambah atau dilewati, preview gerakan berikutnya, dan layar tetap menyala
 
 ## Gamifikasi
 - XP & **level** dengan 9 pangkat (Pemula sampai Titan)

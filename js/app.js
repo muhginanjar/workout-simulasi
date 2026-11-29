@@ -29,7 +29,7 @@ function durText(sec) { const m = Math.round(sec / 60); return m >= 60 ? `${Math
 function defaultState() {
   return {
     v: 1,
-    profile: { name: '', avatar: '🦁', weight: 65, goalDays: 3, exp: 1, sound: true, voice: false, onboarded: false },
+    profile: { name: '', avatar: '🦁', weight: 65, goalDays: 3, exp: 1, sound: true, tick: true, autoNext: true, voice: false, onboarded: false },
     xp: 0,
     stats: { str: 0, end: 0, flx: 0, agi: 0 },
     history: [],
@@ -63,7 +63,8 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e
 const PROGRAM_SESSIONS = {};
 PROGRAMS.forEach(p => p.sessions.forEach(s => { if (typeof s === 'object') PROGRAM_SESSIONS[s.id] = s; }));
 const sessionId = s => (typeof s === 'string' ? s : s.id);
-function getWorkout(id) { return WORKOUTS.find(w => w.id === id) || PROGRAM_SESSIONS[id] || S.custom.find(w => w.id === id); }
+const TEMP = {};
+function getWorkout(id) { return WORKOUTS.find(w => w.id === id) || PROGRAM_SESSIONS[id] || S.custom.find(w => w.id === id) || TEMP[id]; }
 function getProgram(id) { return PROGRAMS.find(p => p.id === id); }
 
 /* ---------------- Level & XP ---------------- */
@@ -241,7 +242,7 @@ function recordActivity(entry) {
   if (entry.kind === 'workout' && (entry.cat === 'lari' || entry.cat === 'sepeda')) d.cardio++;
   d.min += entry.min; d.kcal += entry.kcal; d.reps += entry.reps || 0;
   if (!d.cats.includes(entry.cat)) d.cats.push(entry.cat);
-  if (entry.wid && !S.doneW.includes(entry.wid)) { S.doneW.push(entry.wid); d.newW++; }
+  if (entry.wid && !entry.wid.startsWith('quick-') && !S.doneW.includes(entry.wid)) { S.doneW.push(entry.wid); d.newW++; }
   Object.entries(entry.stats || {}).forEach(([k, v]) => { S.stats[k] = (S.stats[k] || 0) + v; });
   S.history.unshift(entry);
   addXp(entry.xp);
@@ -287,6 +288,7 @@ function estimate(w) {
   steps.forEach(s => { const t = stepSec(s); sec += t; kcal += (s.mode === 'rest' ? 1.8 : EX[s.ex].met) * kg * t / 3600; });
   return { sec, kcal, min: sec / 60, xp: workoutXp(sec / 60, w.level), steps };
 }
+const isHold = e => e.type === 'time' && !e.cats.some(c => ['lari', 'sepeda', 'pemanasan', 'pendinginan'].includes(c));
 const isWeighted = e => e.type === 'reps' && (e.cats.includes('beban') || e.cats.includes('gym')) && !/palang|tanpa alat/i.test(e.equip);
 
 /* ---------------- UI helpers ---------------- */
@@ -504,10 +506,14 @@ function vHome() {
     <a class="card linkcard" href="#/panduan"><span>🧠</span><div><b>Panduan Latihan</b><p class="muted small">Pemanasan, progressive overload, nutrisi, jadwal & keamanan.</p></div></a>
   </section>`;
 }
+function setText(x) { return x.sec != null ? `${x.sec} dtk` : `${x.reps} rep${x.kg ? ' @' + x.kg + ' kg' : ''}`; }
+function logHtml(log) {
+  return `<ul class="loglist">${log.filter(g => EX[g.ex]).map(g => `<li><span>${EX[g.ex].icon} ${esc(EX[g.ex].name)}</span><b>${g.sets.map(setText).join(' · ')}</b></li>`).join('')}</ul>`;
+}
 function histItem(h) {
   const c = CATEGORIES[h.cat] || {};
   const extra = h.dist ? ` · ${h.dist.toLocaleString('id-ID')} km` : '';
-  return `<li><span class="hi" style="--c:${c.color}">${h.icon || c.icon}</span><div class="grow"><b>${esc(h.name)}</b><small class="muted">${prettyDate(h.date)} · ${Math.round(h.min)} mnt${extra} · ${fmt(h.kcal)} kkal ${h.feel ? '· ' + h.feel : ''}</small></div><span class="xp">+${h.xp}</span></li>`;
+  return `<li><span class="hi" style="--c:${c.color}">${h.icon || c.icon}</span><div class="grow"><b>${esc(h.name)}</b><small class="muted">${prettyDate(h.date)} · ${Math.round(h.min)} mnt${extra} · ${fmt(h.kcal)} kkal ${h.feel ? '· ' + h.feel : ''}</small>${h.log?.length ? `<details class="hlog"><summary>📝 Lihat hasil tercatat</summary>${logHtml(h.log)}</details>` : ''}</div><span class="xp">+${h.xp}</span></li>`;
 }
 
 /* ---------------- LATIHAN ---------------- */
@@ -641,7 +647,7 @@ function libList() {
 function libGrid() {
   const list = libList();
   return list.map(e => `<button class="card excard ${S.viewedEx.includes(e.id) ? 'seen' : ''}" data-act="ex" data-id="${e.id}" style="--c:${CATEGORIES[e.cats[0]].color}">
-    <span class="exbig">${e.icon}</span><b>${esc(e.name)}</b><small class="muted">${esc(e.muscles.slice(0, 3).join(' · '))}</small>
+    ${FIG.svg(e.id, { animate: false, cls: 'thumb' })}<b>${e.icon} ${esc(e.name)}</b><small class="muted">${esc(e.muscles.slice(0, 3).join(' · '))}</small>
     <span class="meta">${lvlDots(e.level)}<span class="chip sm">${STATS[e.stat].icon} ${STATS[e.stat].name}</span></span>${S.viewedEx.includes(e.id) ? '<span class="seenmark">✓</span>' : ''}</button>`).join('') || '<div class="empty">Tidak ada gerakan yang cocok.</div>';
 }
 function vLibrary() {
@@ -667,7 +673,8 @@ function showExercise(id) {
   const pr = S.prs[id];
   openModal(`
     <div class="exmodal" style="--c:${CATEGORIES[e.cats[0]].color}">
-      <div class="exhead"><span class="exbig anim">${e.icon}</span><div><h2>${esc(e.name)}</h2><div class="meta">${e.cats.map(catChip).join(' ')}</div></div></div>
+      <div class="exfig">${FIG.svg(id, { cls: 'big' })}</div>
+      <div class="exhead"><span class="exbig">${e.icon}</span><div><h2>${esc(e.name)}</h2><div class="meta">${e.cats.map(catChip).join(' ')}</div></div></div>
       <div class="kv">
         <div><small>Tingkat</small>${lvlDots(e.level)}</div>
         <div><small>Alat</small><b>${esc(e.equip)}</b></div>
@@ -675,12 +682,25 @@ function showExercise(id) {
         <div><small>Melatih</small><b>${STATS[e.stat].icon} ${STATS[e.stat].name}</b></div>
       </div>
       <p><small class="muted">Otot yang dilatih</small><br>${e.muscles.map(m => `<span class="chip sm">${esc(m)}</span>`).join(' ')}</p>
-      ${pr ? `<p class="prbox">🏆 Rekor pribadimu: ${pr.kg ? `<b>${pr.kg} kg</b> × ${pr.kgReps} rep` : ''} ${pr.reps ? `<b>${pr.reps} repetisi</b> dalam 1 set` : ''}</p>` : ''}
+      ${pr ? `<p class="prbox">🏆 Rekor pribadimu: ${pr.kg ? `<b>${pr.kg} kg</b> × ${pr.kgReps} rep ` : ''}${pr.reps ? `<b>${pr.reps} repetisi</b> dalam 1 set ` : ''}${pr.sec ? `<b>${pr.sec} detik</b> bertahan` : ''}</p>` : ''}
+      <div class="quick card">
+        <h3>▶ Latihan gerakan ini sekarang</h3>
+        <p class="small muted">Atur sendiri jumlah set, repetisi/durasi & istirahat. Hasilnya tercatat ke riwayat dan rekor pribadi.</p>
+        <div class="form">
+          <label>Mode<select id="qk-mode"><option value="time" ${e.type === 'time' ? 'selected' : ''}>⏱️ Waktu (countdown)</option><option value="reps" ${e.type === 'reps' ? 'selected' : ''}>🔢 Repetisi</option></select></label>
+          <label>Jumlah set<input id="qk-sets" type="number" min="1" max="10" value="${e.type === 'time' ? 2 : 3}"></label>
+          <label>Detik / repetisi per set<input id="qk-val" type="number" min="1" max="3600" value="${e.type === 'time' ? 30 : 10}"></label>
+          <label>Istirahat antar set (detik)<input id="qk-rest" type="number" min="0" max="600" value="30"></label>
+        </div>
+        <label class="switch"><input type="checkbox" id="qk-wu"> Sertakan pemanasan & pendinginan</label>
+        <button class="btn" data-act="quick" data-id="${id}">▶ Mulai latihan</button>
+      </div>
       <h3>📋 Cara melakukan</h3><ol class="steps">${e.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
       <h3>💡 Tips</h3><ul class="tips">${e.tips.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
       <h3>⚠️ Kesalahan umum</h3><ul class="mistakes">${e.mistakes.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
       ${inW.length ? `<h3>Ada di workout</h3><div class="chips">${inW.map(w => `<a class="fchip" href="#/w/${w.id}" data-act="modal-close">${w.icon} ${esc(w.name)}</a>`).join('')}</div>` : ''}
     </div>`);
+  FIG.mount($('#modal'));
   flushEvents();
   renderTopbar();
   const g = $('#lib-grid'); if (g) g.innerHTML = libGrid();
@@ -807,7 +827,7 @@ function vProfile() {
   </section>
   <section class="card">
     <h2>🏆 Rekor Pribadi</h2>
-    ${prs.length ? `<div class="tablewrap"><table class="tbl"><tr><th>Gerakan</th><th>Beban terberat</th><th>Repetisi terbanyak (1 set)</th></tr>${prs.map(([id, p]) => `<tr><td>${EX[id].icon} ${esc(EX[id].name)}</td><td>${p.kg ? `${p.kg} kg × ${p.kgReps}` : '-'}</td><td>${p.reps || '-'}</td></tr>`).join('')}</table></div>` : '<div class="empty">Rekor tercatat otomatis saat kamu mengisi repetisi/beban di player workout.</div>'}
+    ${prs.length ? `<div class="tablewrap"><table class="tbl"><tr><th>Gerakan</th><th>Beban terberat</th><th>Repetisi terbanyak (1 set)</th><th>Tahan terlama</th></tr>${prs.map(([id, p]) => `<tr><td>${EX[id].icon} ${esc(EX[id].name)}</td><td>${p.kg ? `${p.kg} kg × ${p.kgReps}` : '-'}</td><td>${p.reps || '-'}</td><td>${p.sec ? p.sec + ' dtk' : '-'}</td></tr>`).join('')}</table></div>` : '<div class="empty">Rekor tercatat otomatis saat kamu mengisi repetisi/beban di player workout.</div>'}
   </section>`;
 }
 function vBadges() {
@@ -844,7 +864,9 @@ function vSettings() {
   </section>
   <section class="card">
     <h2>Player Workout</h2>
-    <label class="switch"><input type="checkbox" data-set="sound" ${p.sound ? 'checked' : ''}> 🔔 Bunyi hitung mundur</label>
+    <label class="switch"><input type="checkbox" data-set="sound" ${p.sound ? 'checked' : ''}> 🔔 Suara aktif (beep mulai, 3-2-1, selesai)</label>
+    <label class="switch"><input type="checkbox" data-set="tick" ${p.tick ? 'checked' : ''}> ⏲️ Bunyi “tik” setiap detik berkurang</label>
+    <label class="switch"><input type="checkbox" data-set="autoNext" ${p.autoNext ? 'checked' : ''}> 🔁 Otomatis lanjut saat waktu habis <small class="muted">(matikan untuk mode manual: waktu lanjut dihitung sebagai “lebih lama” sampai kamu tekan Selesai)</small></label>
     <label class="switch"><input type="checkbox" data-set="voice" ${p.voice ? 'checked' : ''}> 🗣️ Aba-aba suara (nama gerakan dibacakan)</label>
   </section>
   <section class="card">
@@ -874,7 +896,8 @@ function startWorkout(id, progId) {
 function curStep() { return P.steps[P.i]; }
 function nextNonRest(from) { for (let j = from; j < P.steps.length; j++) if (P.steps[j].mode !== 'rest') return P.steps[j]; return null; }
 function enterStep() {
-  P.elapsed = 0; P.extra = 0; P.beeped = {};
+  P.elapsed = 0; P.extra = 0; P.beeped = {}; P.over = false;
+  $('#player')?.classList.remove('over');
   const s = curStep();
   if (s.mode === 'reps') {
     P.curReps = s.reps;
@@ -888,7 +911,7 @@ function enterStep() {
 function recordStep() {
   const s = curStep(); const sec = P.elapsed;
   if (s.mode === 'reps') P.log[P.i] = { sec, reps: P.curReps, kg: Number(P.curKg) || 0 };
-  else P.log[P.i] = { sec: Math.min(sec, s.dur + P.extra) };
+  else P.log[P.i] = { sec: s.mode === 'time' && P.over ? sec : Math.min(sec, s.dur + P.extra), target: s.dur + P.extra };
   if (s.mode === 'reps' && P.curKg !== '') S.lastKg[s.ex] = Number(P.curKg) || 0;
 }
 function goNext() {
@@ -905,13 +928,26 @@ function tick() {
   const s = curStep();
   const clock = $('#pl-clock'); if (clock) clock.textContent = mmss(P.active);
   if (s.mode === 'reps') return;
-  const total = s.dur + P.extra, rem = total - P.elapsed;
-  const t = $('#pl-time'); if (t) t.textContent = mmss(rem);
+  const total = s.dur + P.extra, rem = total - P.elapsed, prev = rem + dt;
+  const t = $('#pl-time');
   const fg = $('#player .ring-fg');
   if (fg) { const c = Number(fg.getAttribute('stroke-dasharray')); fg.setAttribute('stroke-dashoffset', c * (1 - clamp(P.elapsed / total, 0, 1))); }
-  [3, 2, 1].forEach(n => { if (rem <= n && rem > n - 1 && !P.beeped[n]) { P.beeped[n] = 1; beep(660, 110); } });
-  if (s.mode === 'time' && Math.abs(rem - s.dur / 2) < 0.2 && s.dur >= 40 && !P.beeped.half && /ganti|sisi|kaki/i.test(EX[s.ex].steps.join(' '))) { P.beeped.half = 1; beep(880, 90); speak('Setengah jalan'); }
-  if (rem <= 0) goNext();
+  // bunyi tiap detik berkurang + 3-2-1
+  if (rem > 0 && Math.ceil(rem) !== Math.ceil(prev)) {
+    const n = Math.ceil(rem);
+    if (n <= 3) { beep(660, 130, 0.22); if (s.mode === 'time' && n === 3) speak('tiga'); }
+    else if (S.profile.tick) beep(s.mode === 'rest' ? 900 : 1250, 28, s.mode === 'rest' ? 0.04 : 0.07);
+  }
+  if (rem > 0) { if (t) t.textContent = mmss(rem); return; }
+  if (s.mode === 'rest' || S.profile.autoNext) { beep(1046, 220, 0.2); return goNext(); }
+  // mode manual: waktu habis → lanjut hitung "lebih lama"
+  if (!P.over) {
+    P.over = true; beep(1046, 350, 0.22); speak('Waktu habis. Tahan atau tekan selesai');
+    $('#player')?.classList.add('over');
+    const sub = $('#pl-sub'); if (sub) sub.textContent = 'lebih lama! 💪';
+  }
+  if (t) t.textContent = '+' + mmss(Math.floor(-rem));
+  if (Math.floor(-rem) !== Math.floor(-prev) && S.profile.tick) beep(1500, 25, 0.05);
 }
 const PHASES = { ready: 'Bersiap', warmup: '🔥 Pemanasan', main: '💪 Latihan Inti', cooldown: '❄️ Pendinginan' };
 function renderPlayer() {
@@ -928,7 +964,7 @@ function renderPlayer() {
       <p class="eyebrow">${isReady ? 'Bersiap!' : esc(s.label || 'Istirahat')}</p>
       ${ring(0, 220, 14, isReady ? 'var(--accent2)' : 'var(--info)', `<b id="pl-time">${mmss(s.dur)}</b><small>${isReady ? 'mulai dalam' : 'tarik napas'}</small>`)}
       <div class="row center">${isReady ? '' : '<button class="btn ghost" data-act="pl-add">+15 dtk</button>'}<button class="btn" data-act="pl-next">${isReady ? 'Mulai sekarang' : 'Lewati istirahat'} ⏭</button></div>
-      ${n ? `<div class="upnext"><small class="muted">Berikutnya</small><div class="row"><span class="exi">${EX[n.ex].icon}</span><div><b>${esc(EX[n.ex].name)}</b><br><small class="muted">${n.mode === 'reps' ? n.reps + ' repetisi' : mmss(n.dur)} ${n.label ? '· ' + esc(n.label) : ''}</small></div></div><p class="small muted">💡 ${esc(EX[n.ex].tips[0] || '')}</p></div>` : ''}
+      ${n ? `<div class="upnext"><small class="muted">Berikutnya</small><div class="row"><div class="upfig">${FIG.svg(n.ex, { cls: 'small' })}</div><div><b>${EX[n.ex].icon} ${esc(EX[n.ex].name)}</b><br><small class="muted">${n.mode === 'reps' ? n.reps + ' repetisi' : mmss(n.dur)} ${n.label ? '· ' + esc(n.label) : ''}</small></div></div><p class="small muted">💡 ${esc(EX[n.ex].tips[0] || '')}</p></div>` : ''}
     </div>`;
   } else {
     const e = EX[s.ex];
@@ -936,11 +972,13 @@ function renderPlayer() {
       ? `<div class="repbox"><button class="iconbtn big" data-act="pl-rep" data-d="-1">−</button><div><b class="reps">${P.curReps}</b><small>repetisi ${P.curReps !== s.reps ? `(target ${s.reps})` : ''}</small></div><button class="iconbtn big" data-act="pl-rep" data-d="1">＋</button></div>
          ${isWeighted(e) ? `<label class="kg">Beban <input type="number" id="pl-kg" min="0" max="500" step="0.5" value="${P.curKg}" placeholder="kg"> kg</label>` : ''}
          <button class="btn big done" data-act="pl-next">✓ Selesai</button>`
-      : ring(0, 200, 14, CATEGORIES[e.cats[0]].color, `<b id="pl-time">${mmss(s.dur)}</b><small>${P.paused ? 'dijeda' : 'tersisa'}</small>`);
+      : `${ring(0, 170, 12, CATEGORIES[e.cats[0]].color, `<b id="pl-time">${mmss(s.dur + P.extra)}</b><small id="pl-sub">${P.paused ? 'dijeda' : 'tersisa'}</small>`)}
+         <div class="row center"><button class="iconbtn" data-act="pl-adj" data-d="-5" title="Kurangi 5 detik">−5</button><button class="btn done" data-act="pl-next">✓ Selesai</button><button class="iconbtn" data-act="pl-adj" data-d="5" title="Tambah 5 detik">+5</button></div>
+         <small class="muted" id="pl-target">Target ${s.dur + P.extra} detik · ${S.profile.autoNext ? 'otomatis lanjut saat habis' : 'mode manual: tekan Selesai'}</small>`;
     body = `<div class="pl-ex" style="--c:${CATEGORIES[e.cats[0]].color}">
-      <div class="pl-icon">${e.icon}</div>
+      <div class="pl-fig">${FIG.svg(s.ex, { cls: 'big' })}</div>
       <p class="eyebrow">${esc(s.label || PHASES[s.phase])}</p>
-      <h2>${esc(e.name)}</h2>
+      <h2>${e.icon} ${esc(e.name)}</h2>
       <p class="muted small">${esc(e.muscles.join(' · '))}</p>
       <div class="pl-target">${target}</div>
       <details class="howto" ${s.phase === 'main' ? 'open' : ''}><summary>📋 Cara melakukan</summary><ol>${e.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol><p class="small">💡 ${esc(e.tips[0] || '')}</p><p class="small">⚠️ Hindari: ${esc(e.mistakes[0] || '')}</p></details>
@@ -951,6 +989,7 @@ function renderPlayer() {
     <div class="pl-top">
       <button class="iconbtn" data-act="pl-close" aria-label="Tutup">✕</button>
       <div class="pl-title"><b>${esc(w.name)}</b><small>${P.i}/${P.steps.length - 1} · ${PHASES[s.phase]}</small></div>
+      <button class="pill autopill" data-act="pl-auto" title="Ganti mode lanjut">${S.profile.autoNext ? '🔁 Auto' : '✋ Manual'}</button>
       <div class="pl-clock" id="pl-clock">${mmss(P.active)}</div>
     </div>
     <div class="bar pl-bar"><i style="width:${pct}%"></i></div>
@@ -963,11 +1002,15 @@ function renderPlayer() {
     </div>
     ${P.paused ? '<div class="pl-paused">⏸ Dijeda — ketuk ▶ untuk lanjut</div>' : ''}`;
   const kg = $('#pl-kg'); if (kg) kg.addEventListener('input', () => { P.curKg = kg.value; });
+  if (P.over) el.classList.add('over');
+  FIG.setPaused(P.paused);
+  FIG.mount(el);
 }
 function closePlayer() {
   clearInterval(timer); timer = null;
   $('#player')?.remove();
   document.body.classList.remove('playing');
+  FIG.setPaused(false);
   try { wakeLock?.release(); } catch (e) { /* abaikan */ }
   wakeLock = null;
   try { speechSynthesis?.cancel(); } catch (e) { /* abaikan */ }
@@ -995,10 +1038,19 @@ function finishWorkout(complete) {
     kcal += e.met * kg * Math.max(r.sec, s.mode === 'reps' ? r.reps * 2 : 0) / 3600;
     if (s.mode === 'reps') {
       reps += r.reps; stats[e.stat] += r.reps * 0.12;
-      const b = best[s.ex] || (best[s.ex] = { reps: 0, kg: 0, kgReps: 0 });
+      const b = best[s.ex] || (best[s.ex] = { reps: 0, kg: 0, kgReps: 0, sec: 0 });
       if (isWeighted(e)) { if (r.kg > b.kg || (r.kg === b.kg && r.reps > b.kgReps)) { b.kg = r.kg; b.kgReps = r.reps; } }
       else b.reps = Math.max(b.reps, r.reps);
-    } else stats[e.stat] += r.sec / 60 * (s.phase === 'main' ? 1 : 0.4);
+    } else {
+      stats[e.stat] += r.sec / 60 * (s.phase === 'main' ? 1 : 0.4);
+      if (s.phase === 'main' && isHold(e)) { const b = best[s.ex] || (best[s.ex] = { reps: 0, kg: 0, kgReps: 0, sec: 0 }); b.sec = Math.max(b.sec, Math.round(r.sec)); }
+    }
+  });
+  const exlog = [];
+  P.steps.forEach((s, i) => {
+    const r = P.log[i]; if (!r || s.mode === 'rest' || s.phase !== 'main') return;
+    let g = exlog.find(x => x.ex === s.ex); if (!g) { g = { ex: s.ex, sets: [] }; exlog.push(g); }
+    g.sets.push(s.mode === 'reps' ? { reps: r.reps, kg: r.kg || 0 } : { sec: Math.round(r.sec) });
   });
   Object.entries(best).forEach(([id, b]) => {
     const old = S.prs[id] || { count: 0 };
@@ -1006,8 +1058,9 @@ function finishWorkout(complete) {
     let broke = false;
     if (b.kg > 0 && (b.kg > (old.kg || 0) || (b.kg === old.kg && b.kgReps > (old.kgReps || 0)))) { if (old.kg) broke = true; n.kg = b.kg; n.kgReps = b.kgReps; }
     if (b.reps > (old.reps || 0)) { if (old.reps) broke = true; n.reps = b.reps; }
+    if (b.sec > (old.sec || 0)) { if (old.sec) broke = true; n.sec = b.sec; }
     if (broke) { n.count = (old.count || 0) + 1; prs.push({ id, b }); }
-    if (n.kg || n.reps) S.prs[id] = n;
+    if (n.kg || n.reps || n.sec) S.prs[id] = n;
   });
   const min = P.active / 60;
   const xpBase = workoutXp(min, w.level);
@@ -1024,7 +1077,7 @@ function finishWorkout(complete) {
     }
   }
   const lvBefore = levelInfo().level;
-  recordActivity({ kind: 'workout', wid: w.id, name: w.name, icon: w.icon, cat: w.cat, min, kcal, reps, xp, stats, complete });
+  recordActivity({ kind: 'workout', wid: w.id, name: w.name, icon: w.icon, cat: w.cat, min, kcal, reps, xp, stats, complete, log: exlog });
   const ev = flushEvents(true);
   closePlayer(); P = null;
   const li = levelInfo();
@@ -1038,11 +1091,12 @@ function finishWorkout(complete) {
       <h2>${complete ? 'Workout Selesai!' : 'Progres Tersimpan!'}</h2>
       <p class="muted">${esc(w.name)}</p>
       <div class="kpis"><div><b>${mmss(min * 60)}</b><small>durasi</small></div><div><b>${fmt(kcal)}</b><small>kkal</small></div><div><b>${reps}</b><small>repetisi</small></div><div class="xp"><b>+${xp}</b><small>XP</small></div></div>
-      <ul class="xpbreak"><li><span>Latihan (${Math.round(min)} mnt × level ${LEVELS[w.level]})</span><b>+${xpBase}</b></li>${S.streak.cur > 1 ? `<li><span>🔥 termasuk bonus streak ${S.streak.cur} hari</span><b>×${streakMult().toFixed(2)}</b></li>` : ''}${prXp ? `<li><span>🏆 Rekor pribadi ×${prs.length}</span><b>+${prXp}</b></li>` : ''}${completeXp ? `<li><span>Tidak tuntas</span><b>${completeXp}</b></li>` : ''}${quests.map(q => `<li><span>${q.q.icon} Quest: ${esc(q.q.text)}</span><b>+${q.q.xp}</b></li>`).join('')}${ev.some(e => e.type === 'questBonus') ? '<li><span>📜 Bonus sapu bersih quest</span><b>+75</b></li>' : ''}${achs.map(a => `<li><span>${a.x.icon} Lencana: ${esc(a.x.name)}</span><b>+50</b></li>`).join('')}</ul>
+      <ul class="xpbreak"><li><span>Latihan (${mmss(min * 60)} × level ${LEVELS[w.level]})</span><b>+${xpBase}</b></li>${S.streak.cur > 1 ? `<li><span>🔥 termasuk bonus streak ${S.streak.cur} hari</span><b>×${streakMult().toFixed(2)}</b></li>` : ''}${prXp ? `<li><span>🏆 Rekor pribadi ×${prs.length}</span><b>+${prXp}</b></li>` : ''}${completeXp ? `<li><span>Tidak tuntas</span><b>${completeXp}</b></li>` : ''}${quests.map(q => `<li><span>${q.q.icon} Quest: ${esc(q.q.text)}</span><b>+${q.q.xp}</b></li>`).join('')}${ev.some(e => e.type === 'questBonus') ? '<li><span>📜 Bonus sapu bersih quest</span><b>+75</b></li>' : ''}${achs.map(a => `<li><span>${a.x.icon} Lencana: ${esc(a.x.name)}</span><b>+50</b></li>`).join('')}</ul>
       ${leveled ? `<div class="levelup">⬆️ NAIK LEVEL! Sekarang <b>Level ${li.level}</b> · ${rankOf(li.level).icon} ${rankOf(li.level).name}</div>` : ''}
       <div class="bar xpbar"><i style="width:${li.pct}%"></i></div><p class="small muted">Level ${li.level} · ${fmt(li.cur)}/${fmt(li.need)} XP</p>
       <div class="gains">${Object.entries(stats).filter(([, v]) => v > 0.05).map(([k, v]) => `<span class="chip">${STATS[k].icon} ${STATS[k].name} +${v.toFixed(1)}</span>`).join('')}</div>
-      ${prs.length ? `<div class="prbox">🏆 Rekor baru: ${prs.map(p => `${EX[p.id].icon} ${esc(EX[p.id].name)} ${p.b.kg ? p.b.kg + ' kg × ' + p.b.kgReps : p.b.reps + ' rep'}`).join(', ')}</div>` : ''}
+      ${prs.length ? `<div class="prbox">🏆 Rekor baru: ${prs.map(p => `${EX[p.id].icon} ${esc(EX[p.id].name)} ${p.b.kg ? p.b.kg + ' kg × ' + p.b.kgReps : p.b.reps ? p.b.reps + ' rep' : p.b.sec + ' dtk'}`).join(', ')}</div>` : ''}
+      ${exlog.length ? `<div class="logbox"><h3>📝 Hasil yang tercatat</h3>${logHtml(exlog)}</div>` : ''}
       ${progMsg ? `<p>${progMsg}</p>` : ''}
       <p class="small">🔥 Streak: <b>${S.streak.cur} hari</b></p>
       <p class="small muted">Bagaimana rasanya?</p>
@@ -1108,6 +1162,24 @@ const ACTIONS = {
   'pl-prev': () => goPrev(),
   'pl-pause': () => { P.paused = !P.paused; P.last = performance.now(); renderPlayer(); },
   'pl-add': () => { P.extra += 15; },
+  'pl-adj': el => {
+    const s = curStep(); if (s.mode !== 'time') return;
+    P.extra = Math.max(5 - s.dur, P.extra + Number(el.dataset.d));
+    if (P.over && s.dur + P.extra > P.elapsed) { P.over = false; $('#player')?.classList.remove('over'); const sub = $('#pl-sub'); if (sub) sub.textContent = 'tersisa'; }
+    const tg = $('#pl-target'); if (tg) tg.textContent = `Target ${s.dur + P.extra} detik · ${S.profile.autoNext ? 'otomatis lanjut saat habis' : 'mode manual: tekan Selesai'}`;
+    beep(1000, 40, 0.08);
+  },
+  'pl-auto': () => { S.profile.autoNext = !S.profile.autoNext; save(); toast(S.profile.autoNext ? '🔁 Otomatis lanjut saat waktu habis' : '✋ Mode manual: waktu terus dihitung sampai kamu tekan Selesai', 'info'); renderPlayer(); },
+  quick: el => {
+    const e = EX[el.dataset.id]; if (!e) return;
+    const mode = $('#qk-mode').value, sets = clamp(Number($('#qk-sets').value) || 1, 1, 10);
+    const val = clamp(Number($('#qk-val').value) || (mode === 'time' ? 30 : 10), mode === 'time' ? 5 : 1, 3600), rest = clamp(Number($('#qk-rest').value) || 0, 0, 600);
+    const cat = e.cats.find(c => MAIN_CATS.includes(c)) || 'mobilitas', wu = $('#qk-wu').checked;
+    const w = { id: 'quick-' + e.id, name: `Latihan: ${e.name}`, cat, level: e.level, icon: e.icon, desc: `${sets} set × ${mode === 'time' ? val + ' detik' : val + ' repetisi'}`,
+      warmup: wu ? (cat === 'lari' ? 'wu-lari' : cat === 'sepeda' ? 'wu-sepeda' : 'wu-umum') : null, cooldown: wu ? (cat === 'lari' ? 'cd-lari' : cat === 'sepeda' ? 'cd-sepeda' : 'cd-umum') : null,
+      blocks: [{ ex: e.id, sets, rest, ...(mode === 'time' ? { time: val } : { reps: val }) }] };
+    TEMP[w.id] = w; closeModal(); startWorkout(w.id);
+  },
   'pl-rep': el => { P.curReps = clamp(P.curReps + Number(el.dataset.d), 0, 999); const r = $('#player .reps'); if (r) { renderPlayer(); } },
   'pl-close': () => askQuit(),
 };
@@ -1158,6 +1230,10 @@ document.addEventListener('keydown', e => {
   } else if (e.key === 'Escape' && $('#modal') && !$('#modal .locked')) closeModal();
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && wakeLock === null && P) { try { navigator.wakeLock?.request('screen').then(l => { wakeLock = l; }).catch(() => {}); } catch (e) { /* abaikan */ } } });
+document.addEventListener('mouseover', e => {
+  const f = e.target.closest('.excard')?.querySelector('svg.fig:not([data-anim])');
+  if (f) { f.dataset.anim = '1'; FIG.mount(f.parentElement); }
+});
 window.addEventListener('hashchange', () => { closeModal(); render(); });
 
 /* ---------------- Onboarding ---------------- */
