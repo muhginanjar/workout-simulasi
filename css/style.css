@@ -447,3 +447,15 @@ body.playing { overflow: hidden; }
   :root:not([data-theme="light"]) .fig { --pants: #56668c; --shoe: #c3c9d6; --ol: #0b0d12; }
 }
 :root[data-theme="dark"] .fig { --pants: #56668c; --shoe: #c3c9d6; --ol: #0b0d12; }
+
+/* ---------- Thumbnail figur di detail workout & tombol refresh ---------- */
+.exthumb { width: 64px; height: 51px; flex-shrink: 0; border-radius: 10px; overflow: hidden; background: color-mix(in srgb, var(--c, var(--accent)) 12%, var(--card)); }
+.exthumb .fig { width: 100%; height: 100%; }
+.exrow b { display: block; }
+.iconpill { cursor: pointer; padding: .35rem .55rem; }
+.iconpill.spin { animation: spin .6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 480px) { .exthumb { width: 56px; height: 45px; } }
+.phases { grid-template-columns: 1fr; }
+.phases .exlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: .5rem; }
+@media (max-width: 480px) { .phases .exlist { grid-template-columns: 1fr; } }

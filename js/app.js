@@ -390,6 +390,7 @@ function render() {
   const views = { beranda: vHome, latihan: vWorkouts, program: vPrograms, buat: vBuilder, w: () => vWorkoutDetail(arg, q.get('prog')), p: () => vProgramDetail(arg), pustaka: vLibrary, panduan: vGuides, kardio: vCardio, saya: vProfile, lencana: vBadges, riwayat: vHistory, pengaturan: vSettings };
   const fn = views[page] || vHome;
   $('#view').innerHTML = fn();
+  FIG.mount($('#view'));
   const nav = { beranda: 'beranda', latihan: 'latihan', program: 'latihan', buat: 'latihan', w: 'latihan', p: 'latihan', pustaka: 'pustaka', panduan: 'pustaka', kardio: 'kardio', saya: 'saya', lencana: 'saya', riwayat: 'saya', pengaturan: 'saya' }[page] || 'beranda';
   $$('.nav a').forEach(a => a.classList.toggle('active', a.dataset.nav === nav));
   renderTopbar();
@@ -402,6 +403,7 @@ function renderTopbar() {
   $('#topstats').innerHTML = `
     <span class="pill" title="Streak"><span class="${S.streak.last === dkey() ? '' : 'dim'}">🔥</span> ${S.streak.cur}</span>
     <span class="pill" title="Streak freeze">🧊 ${S.streak.freezes}</span>
+    <button class="pill iconpill" data-act="refresh" title="Muat ulang aplikasi" aria-label="Muat ulang">🔄</button>
     <a href="#/saya" class="pill lvlpill" title="${r.name}">${r.icon} Lv ${li.level}<span class="minibar"><i style="width:${li.pct}%"></i></span></a>`;
 }
 const tabs = (items, active) => `<div class="tabs">${items.map(([href, label]) => `<a href="#/${href}" class="${href === active ? 'on' : ''}">${label}</a>`).join('')}</div>`;
@@ -543,7 +545,7 @@ function vWorkoutDetail(id, progId) {
   const w = getWorkout(id);
   if (!w) return `<div class="empty">Workout tidak ditemukan. <a href="#/latihan">Kembali</a></div>`;
   const e = estimate(w), c = CATEGORIES[w.cat];
-  const exRow = (exId, detail) => { const x = EX[exId]; return `<li><button class="exrow" data-act="ex" data-id="${exId}"><span class="exi">${x.icon}</span><span class="grow"><b>${esc(x.name)}</b><small class="muted">${esc(x.muscles.join(', '))}</small></span><span class="exd">${detail}</span><span class="muted">ⓘ</span></button></li>`; };
+  const exRow = (exId, detail) => { const x = EX[exId]; return `<li><button class="exrow" data-act="ex" data-id="${exId}" style="--c:${CATEGORIES[x.cats[0]].color}"><span class="exthumb">${FIG.svg(exId, { cls: 'mini' })}</span><span class="grow"><b>${x.icon} ${esc(x.name)}</b><small class="muted">${esc(x.muscles.join(', '))}</small></span><span class="exd">${detail}</span><span class="muted">ⓘ</span></button></li>`; };
   const routineList = rid => (ROUTINES[rid]?.items || []).map(([x, d]) => exRow(x, mmss(d))).join('');
   const blocks = w.blocks.filter(b => EX[b.ex]).map(b => exRow(b.ex, `${w.rounds ? '' : (b.sets || 1) + ' × '}${b.reps ? b.reps + ' rep' : mmss(b.time)}${b.rest ? `<small>istirahat ${b.rest}d</small>` : ''}`)).join('');
   const prog = progId && getProgram(progId);
@@ -1113,6 +1115,13 @@ function finishWorkout(complete) {
    ========================================================= */
 const ACTIONS = {
   'modal-close': () => closeModal(),
+  refresh: el => {
+    if (P) return toast('Selesaikan atau tutup workout dulu sebelum refresh.', 'info');
+    el.classList.add('spin'); save();
+    // muat ulang dengan versi terbaru dari server (lewati cache)
+    const u = new URL(location.href); u.searchParams.set('r', Date.now());
+    setTimeout(() => location.replace(u.toString()), 250);
+  },
   'set-cat': el => { F.cat = el.dataset.cat; },
   filter: el => { F[el.dataset.k] = el.dataset.k === 'lvl' ? Number(el.dataset.v) : el.dataset.v; render(); },
   libfilter: el => { F[el.dataset.k] = el.dataset.k === 'libLvl' ? Number(el.dataset.v) : el.dataset.v; render(); },

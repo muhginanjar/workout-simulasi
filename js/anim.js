@@ -358,19 +358,25 @@ const FIG = (() => {
     const name = nameOf(id), vb = viewBoxOf(name);
     return `<svg class="fig ${cls}" viewBox="${vb.map(f1).join(' ')}" data-fig="${id}" ${animate ? 'data-anim="1"' : ''} role="img" aria-label="Animasi gerakan">${frame(PAT[name], still, vb).svg}</svg>`;
   }
+  const last = new WeakMap();
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { e.target._vis = e.isIntersecting; }), { rootMargin: '80px' }) : null;
   function loop(ts) {
     raf = null;
     live.forEach(el => {
-      if (!el.isConnected) { live.delete(el); return; }
+      if (!el.isConnected) { live.delete(el); io?.unobserve(el); return; }
       if (paused && el.closest('.player')) return;
+      if (io && el._vis === false) return;
+      // figur kecil cukup ±30 fps agar ringan di HP
+      if (el.classList.contains('mini') && ts - (last.get(el) || 0) < 33) return;
+      last.set(el, ts);
       const name = nameOf(el.dataset.fig), pat = PAT[name];
       el.innerHTML = frame(pat, (ts % pat.ms) / pat.ms, viewBoxOf(name)).svg;
     });
     if (live.size) raf = requestAnimationFrame(loop);
   }
   function mount(root = document) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    root.querySelectorAll('svg.fig[data-anim]').forEach(el => live.add(el));
+    if (!root || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    root.querySelectorAll('svg.fig[data-anim]').forEach(el => { if (!live.has(el)) { live.add(el); io?.observe(el); } });
     if (live.size && !raf) raf = requestAnimationFrame(loop);
   }
   return { svg, mount, setPaused: v => { paused = v; }, PAT, MAP };
