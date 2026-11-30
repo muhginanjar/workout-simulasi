@@ -29,7 +29,7 @@ function durText(sec) { const m = Math.round(sec / 60); return m >= 60 ? `${Math
 function defaultState() {
   return {
     v: 1,
-    profile: { name: '', avatar: '🦁', weight: 65, goalDays: 3, exp: 1, sound: true, tick: true, autoNext: true, voice: false, onboarded: false },
+    profile: { name: '', avatar: '🦁', weight: 65, goalDays: 3, exp: 1, theme: 'light', sound: true, tick: true, autoNext: true, voice: false, onboarded: false },
     xp: 0,
     stats: { str: 0, end: 0, flx: 0, agi: 0 },
     history: [],
@@ -56,6 +56,12 @@ function load() {
     }
   } catch (e) { /* abaikan */ }
   return defaultState();
+}
+function applyTheme() {
+  const t = ['light', 'dark', 'system'].includes(S.profile.theme) ? S.profile.theme : 'light';
+  document.documentElement.dataset.theme = t;
+  const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0f1115' : '#f5f6fa');
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage penuh/terblokir */ } }
 
@@ -865,6 +871,10 @@ function vSettings() {
     <div class="avatars">${AVATARS.map(a => `<button class="avatar ${a === p.avatar ? 'on' : ''}" data-act="avatar" data-v="${a}">${a}</button>`).join('')}</div>
   </section>
   <section class="card">
+    <h2>Tampilan</h2>
+    <div class="form"><label>Tema<select data-set="theme">${[['light', '☀️ Terang'], ['dark', '🌙 Gelap'], ['system', '🖥️ Ikuti sistem']].map(([v, l]) => `<option value="${v}" ${p.theme === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+  </section>
+  <section class="card">
     <h2>Player Workout</h2>
     <label class="switch"><input type="checkbox" data-set="sound" ${p.sound ? 'checked' : ''}> 🔔 Suara aktif (beep mulai, 3-2-1, selesai)</label>
     <label class="switch"><input type="checkbox" data-set="tick" ${p.tick ? 'checked' : ''}> ⏲️ Bunyi “tik” setiap detik berkurang</label>
@@ -1158,7 +1168,7 @@ const ACTIONS = {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `gerakquest-${dkey()}.json`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   },
-  reset: async () => { if (await confirmBox('Hapus <b>semua</b> data, XP, dan lencana? Tindakan ini tidak bisa dibatalkan.', 'Hapus semua')) { localStorage.removeItem(KEY); S = defaultState(); location.hash = '#/beranda'; render(); onboard(); } },
+  reset: async () => { if (await confirmBox('Hapus <b>semua</b> data, XP, dan lencana? Tindakan ini tidak bisa dibatalkan.', 'Hapus semua')) { localStorage.removeItem(KEY); S = defaultState(); applyTheme(); location.hash = '#/beranda'; render(); onboard(); } },
   'del-hist': async el => {
     if (!(await confirmBox('Hapus catatan ini? XP dari sesi tersebut ikut dikurangi.', 'Hapus'))) return;
     const h = S.history.find(x => x.id === el.dataset.id); if (!h) return;
@@ -1210,7 +1220,7 @@ document.addEventListener('change', e => {
     if (t.type === 'checkbox') p[k] = t.checked;
     else if (['weight', 'goalDays', 'exp'].includes(k)) p[k] = clamp(Number(t.value) || p[k], k === 'weight' ? 25 : 1, k === 'weight' ? 250 : k === 'exp' ? 3 : 7);
     else p[k] = t.value.trim();
-    save(); renderTopbar();
+    save(); renderTopbar(); if (k === 'theme') applyTheme();
     toast('✅ Tersimpan', 'info');
   }
   if (t.id === 'import-file' && t.files[0]) {
@@ -1219,7 +1229,7 @@ document.addEventListener('change', e => {
       try {
         const data = JSON.parse(r.result);
         if (!data.profile || !Array.isArray(data.history)) throw new Error('format');
-        localStorage.setItem(KEY, JSON.stringify(data)); S = load(); toast('⬆️ Data berhasil diimpor!', 'good'); render();
+        localStorage.setItem(KEY, JSON.stringify(data)); S = load(); applyTheme(); toast('⬆️ Data berhasil diimpor!', 'good'); render();
       } catch (err) { toast('File tidak valid.', 'info'); }
     };
     r.readAsText(t.files[0]);
@@ -1275,5 +1285,7 @@ function finishOnboard(form) {
 }
 
 /* ---------------- Init ---------------- */
+applyTheme();
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
 render();
 onboard();

@@ -2,36 +2,27 @@
    GerakQuest — Gaya
    ========================================================= */
 :root {
-  --bg: #0f1115;
-  --bg2: #161922;
-  --card: #1b1f2a;
-  --card2: #222736;
-  --line: #2c3242;
-  --text: #eef1f7;
-  --muted: #9aa3b5;
-  --accent: #ff6b2c;
-  --accent2: #ffb627;
-  --good: #22c55e;
-  --info: #38bdf8;
-  --xp: #a78bfa;
-  --gold: #fbbf24;
-  --danger: #ef4444;
-  --shadow: 0 8px 30px rgba(0, 0, 0, .35);
-  --radius: 18px;
-  color-scheme: dark;
-}
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    --bg: #f5f6fa; --bg2: #eceef4; --card: #ffffff; --card2: #f3f4f8; --line: #e2e5ee;
-    --text: #151821; --muted: #5f6779; --xp: #7c3aed; --gold: #d97706; --info: #0284c7;
-    --shadow: 0 6px 24px rgba(20, 24, 40, .08);
-    color-scheme: light;
-  }
-}
-:root[data-theme="light"] {
+  /* Default: mode terang */
   --bg: #f5f6fa; --bg2: #eceef4; --card: #ffffff; --card2: #f3f4f8; --line: #e2e5ee;
-  --text: #151821; --muted: #5f6779; --xp: #7c3aed; --gold: #d97706; --info: #0284c7;
-  --shadow: 0 6px 24px rgba(20, 24, 40, .08); color-scheme: light;
+  --text: #151821; --muted: #5f6779;
+  --accent: #ff6b2c; --accent2: #ffb627; --good: #22c55e; --info: #0284c7;
+  --xp: #7c3aed; --gold: #d97706; --danger: #ef4444;
+  --shadow: 0 6px 24px rgba(20, 24, 40, .08);
+  --radius: 18px;
+  color-scheme: light;
+}
+/* Mode gelap: dipilih manual, atau "Ikuti sistem" saat perangkat dalam mode gelap */
+:root[data-theme="dark"] {
+  --bg: #0f1115; --bg2: #161922; --card: #1b1f2a; --card2: #222736; --line: #2c3242;
+  --text: #eef1f7; --muted: #9aa3b5; --info: #38bdf8; --xp: #a78bfa; --gold: #fbbf24;
+  --shadow: 0 8px 30px rgba(0, 0, 0, .35); color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    --bg: #0f1115; --bg2: #161922; --card: #1b1f2a; --card2: #222736; --line: #2c3242;
+    --text: #eef1f7; --muted: #9aa3b5; --info: #38bdf8; --xp: #a78bfa; --gold: #fbbf24;
+    --shadow: 0 8px 30px rgba(0, 0, 0, .35); color-scheme: dark;
+  }
 }
 
 * { box-sizing: border-box; }
@@ -444,7 +435,7 @@ body.playing { overflow: hidden; }
 .hlog summary { cursor: pointer; font-size: .8rem; color: var(--accent); margin-top: .2rem; }
 @media (max-height: 760px) { .pl-fig { width: min(230px, 60vw); } }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .fig { --pants: #56668c; --shoe: #c3c9d6; --ol: #0b0d12; }
+  :root[data-theme="system"] .fig { --pants: #56668c; --shoe: #c3c9d6; --ol: #0b0d12; }
 }
 :root[data-theme="dark"] .fig { --pants: #56668c; --shoe: #c3c9d6; --ol: #0b0d12; }
 
