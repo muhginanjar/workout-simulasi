@@ -401,22 +401,30 @@ body.playing { overflow: hidden; }
   .toasts { top: auto; bottom: 5.5rem; right: .75rem; left: .75rem; max-width: none; }
 }
 
-/* ---------- Figur animasi ---------- */
-.fig { display: block; width: 100%; height: auto; --fg: var(--text); --c2: var(--c, var(--accent)); }
-.fig .limb, .fig .torso { stroke: var(--fg); stroke-width: 6.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.fig .torso { stroke-width: 8; }
-.fig .far { stroke: color-mix(in srgb, var(--fg) 40%, transparent); }
-.fig .head { fill: var(--fg); }
-.fig .eye { fill: var(--card); }
-.fig .ground { stroke: var(--line); stroke-width: 2; stroke-linecap: round; }
+/* ---------- Figur animasi (voxel) ---------- */
+.fig { display: block; width: 100%; height: auto; --c2: var(--c, var(--accent));
+  --skin: #f3c6a0; --pants: #34405a; --shoe: #1f2430; --hair: #4a3426; --ol: #1b1f2a; }
+.fig polygon { stroke: var(--ol); stroke-width: 1.1; stroke-linejoin: round; }
+.fig .vx-skin { fill: var(--skin); }
+.fig .vx-shirt { fill: var(--c2); }
+.fig .vx-pants { fill: var(--pants); }
+.fig .vx-shoe { fill: var(--shoe); }
+.fig .vx-hair { fill: var(--hair); }
+.fig .vx-eye, .fig .vx-mouth { fill: var(--ol); stroke: none; }
+.fig .vx-mouth { opacity: .5; }
+.fig .far { filter: brightness(.68) saturate(.85); }
+.fig .ground { stroke: color-mix(in srgb, var(--muted) 55%, transparent); stroke-width: 1.5; }
+.fig .floor { fill: color-mix(in srgb, var(--muted) 10%, transparent); }
 .fig .prop { stroke: var(--muted); stroke-width: 2.5; fill: none; stroke-linecap: round; }
 .fig .prop.thick { stroke-width: 4; }
-.fig .propfill { fill: color-mix(in srgb, var(--muted) 70%, transparent); }
-.fig .plate, .fig .weight { fill: var(--c2); stroke: var(--fg); stroke-width: 1.5; }
-.fig .weight.far { opacity: .45; }
+.fig .frame { stroke: color-mix(in srgb, var(--muted) 85%, var(--text)); stroke-width: 3.5; stroke-linecap: round; }
+.fig .propfill { fill: color-mix(in srgb, var(--muted) 65%, transparent); }
+.fig .plate { fill: #3b3f4a; stroke: var(--ol); stroke-width: 1.5; }
+.fig .weight { fill: #3b3f4a; stroke: var(--ol); stroke-width: 1.2; }
+.fig .weight.far { filter: brightness(.7); }
 .fig .wheel { stroke: var(--muted); stroke-width: 3; fill: none; }
 .fig .cable { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 3 3; }
-.fig .mat { fill: color-mix(in srgb, var(--c2) 45%, transparent); }
+.fig .mat { fill: color-mix(in srgb, var(--c2) 40%, transparent); }
 .fig.thumb { width: 100%; max-height: 110px; background: color-mix(in srgb, var(--c) 8%, var(--card2)); border-radius: 12px; margin-bottom: .3rem; }
 .exfig { background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--c) 16%, var(--card2)), var(--card2)); border-radius: 18px; margin: 0 0 .9rem; padding: .3rem; }
 .exfig .fig { max-height: 260px; }
@@ -435,3 +443,7 @@ body.playing { overflow: hidden; }
 .logbox { background: var(--card2); border-radius: 14px; padding: .7rem .9rem; margin: .6rem 0; }
 .hlog summary { cursor: pointer; font-size: .8rem; color: var(--accent); margin-top: .2rem; }
 @media (max-height: 760px) { .pl-fig { width: min(230px, 60vw); } }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .fig { --pants: #56668c; --shoe: #c3c9d6; --ol: #0b0d12; }
+}
+:root[data-theme="dark"] .fig { --pants: #56668c; --shoe: #c3c9d6; --ol: #0b0d12; }

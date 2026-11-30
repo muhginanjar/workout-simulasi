@@ -10,7 +10,7 @@ const FIG = (() => {
   const RIG = { torso: 40, neck: 5, head: 8, ua: 22, fa: 20, th: 28, sh: 28 };
   const GROUND = 150;
   const D = Math.PI / 180;
-  const BASE = { t: 180, hd: 0, c: 0, ua1: 8, fa1: 14, ua2: -6, fa2: 4, th1: 3, sh1: 0, th2: -3, sh2: 0, lift: 0, dx: 0 };
+  const BASE = { t: 180, hd: 0, c: 0, ua1: 8, fa1: 14, ua2: -6, fa2: 4, th1: 3, sh1: 0, th2: -3, sh2: 0, lift: 0, dx: 0, an1: 0, an2: 0 };
   const vec = (a, l) => [Math.sin(a * D) * l, Math.cos(a * D) * l];
   const add = (p, v, k = 1) => [p[0] + v[0] * k, p[1] + v[1] * k];
 
@@ -65,7 +65,7 @@ const FIG = (() => {
     dblunge:    { f: [p({ th1: 25, sh1: -2, th2: -25, sh2: -25, ...arms(0, 0) }), p({ th1: 75, sh1: -2, th2: -8, sh2: -85, ...arms(0, 0) })], ms: 1800, anchor: 'foot1', props: ['db1'] },
     split:      { f: [p({ th1: 30, sh1: -5, th2: -30, sh2: -115, ...arms(0, 0) }), p({ t: 175, th1: 80, sh1: -5, th2: 5, sh2: -100, ...arms(0, 0) })], ms: 1800, anchor: 'foot1', props: ['bench'], bench: [20, 118, 40] },
     stepup:     { f: [p({ th1: 70, sh1: -10, ua1: -20, ua2: 20 }), p({ th1: 0, sh1: 0, th2: -10, sh2: -60, ua1: 20, ua2: -20 })], ms: 2000, anchor: 'foot1', ay: GROUND - 19, props: ['box'], box: [95, 19, 44] },
-    calfraise:  { f: [p({}), p({ lift: 7 })], ms: 1400 },
+    calfraise:  { f: [p({}), p({ an1: -50, an2: -50 })], ms: 1400 },
     hinge:      { f: [p({ ...arms(0, 0), ...legs(6, -4) }), p({ t: 100, ...arms(0, 0), ...legs(18, -12) })], ms: 2200, anchor: 'foot1', props: ['plate'] },
     deadlift:   { f: [p({ ...arms(0, 0), ...legs(6, -4) }), p({ t: 112, ...arms(0, 0), ...legs(50, -25) })], ms: 2400, anchor: 'foot1', props: ['plate'] },
     kbswing:    { f: [p({ t: 112, ...legs(25, -10), ...arms(-25, -30) }), p({ t: 184, ...arms(92, 95) })], ms: 1300, anchor: 'foot1', props: ['kb'] },
@@ -173,18 +173,27 @@ const FIG = (() => {
   };
 
   /* ---------- Kinematika ---------- */
+  const DEPTH = [-3, -2.5]; // geser sisi tubuh yang jauh agar tetap terlihat
   function fk(q, front) {
     const hip = [0, 0];
     const neck = add(hip, vec(q.t, RIG.torso));
     const head = add(neck, vec(q.t + q.hd, RIG.neck + RIG.head));
     const right = vec(q.t - 90, 1);
-    const s1 = front ? add(neck, right, 10) : neck, s2 = front ? add(neck, right, -10) : neck;
-    const p1 = front ? add(hip, right, 6) : hip, p2 = front ? add(hip, right, -6) : hip;
+    const s1 = front ? add(neck, right, 10) : neck, s2 = front ? add(neck, right, -10) : add(neck, DEPTH);
+    const p1 = front ? add(hip, right, 6) : hip, p2 = front ? add(hip, right, -6) : add(hip, DEPTH);
     const e1 = add(s1, vec(q.ua1, RIG.ua)), w1 = add(e1, vec(q.fa1, RIG.fa));
     const e2 = add(s2, vec(q.ua2, RIG.ua)), w2 = add(e2, vec(q.fa2, RIG.fa));
     const k1 = add(p1, vec(q.th1, RIG.th)), f1 = add(k1, vec(q.sh1, RIG.sh));
     const k2 = add(p2, vec(q.th2, RIG.th)), f2 = add(k2, vec(q.sh2, RIG.sh));
-    return { hip, neck, head, s1, s2, p1, p2, e1, w1, e2, w2, k1, f1, k2, f2 };
+    // telapak tangan (di ujung lengan bawah) & sepatu (tegak lurus tulang kering)
+    const h1 = add(w1, vec(q.fa1, 3.5)), h2 = add(w2, vec(q.fa2, 3.5));
+    const sole1 = add(f1, vec(q.sh1 + q.an1 * 0, 4.5)), sole2 = add(f2, vec(q.sh2, 4.5));
+    const toe1 = add(f1, vec(q.sh1 + 90 + q.an1, 10)), toe2 = add(f2, vec(q.sh2 + 90 + q.an2, 10));
+    const heel1 = add(f1, vec(q.sh1 + 90 + q.an1, -3)), heel2 = add(f2, vec(q.sh2 + 90 + q.an2, -3));
+    const toeB1 = add(toe1, vec(q.sh1 + q.an1, 4.5)), toeB2 = add(toe2, vec(q.sh2 + q.an2, 4.5));
+    const heelB1 = add(heel1, vec(q.sh1 + q.an1, 4.5)), heelB2 = add(heel2, vec(q.sh2 + q.an2, 4.5));
+    const headTop = add(head, vec(q.t + q.hd, 9));
+    return { hip, neck, head, headTop, s1, s2, p1, p2, e1, w1, e2, w2, h1, h2, k1, f1, k2, f2, sole1, sole2, toeB1, toeB2, heelB1, heelB2 };
   }
   function ik(hip, target, bendFwd = true) {
     const dx = target[0] - hip[0], dy = target[1] - hip[1];
@@ -204,7 +213,7 @@ const FIG = (() => {
     const t2 = [crank[0] - Math.cos(ang) * r, crank[1] - Math.sin(ang) * r];
     const hip = stand ? [8 + Math.sin(ang) * 2, 0] : [0, 0];
     const l1 = ik(hip, t1), l2 = ik(hip, t2);
-    return p({ t: stand ? 150 : 135, ua1: 110, fa1: 70, ua2: 110, fa2: 70, th1: l1.th, sh1: l1.sh, th2: l2.th, sh2: l2.sh, dx: hip[0], lift: stand ? 10 + Math.cos(ang * 2) * 1.5 : 0, _crank: crank, _r: r, _ang: ang });
+    return p({ t: stand ? 150 : 135, ua1: 110, fa1: 70, ua2: 110, fa2: 70, th1: l1.th, sh1: l1.sh, th2: l2.th, sh2: l2.sh, dx: hip[0], lift: stand ? 10 + Math.cos(ang * 2) * 1.5 : 0, _crank: crank });
   }
 
   const ease = x => 0.5 - 0.5 * Math.cos(Math.PI * x);
@@ -221,85 +230,141 @@ const FIG = (() => {
     return out;
   }
 
-  /* ---------- Render ---------- */
-  const ln = (a, b, cls) => `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" class="${cls}"/>`;
-  const pl = (pts, cls) => `<polyline points="${pts.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ')}" class="${cls}"/>`;
-  function frame(pat, u) {
+  /* ---------- Render (gaya blocky / voxel) ---------- */
+  const f1 = n => n.toFixed(1);
+  function frame(pat, u, vb) {
     const q = poseAt(pat, u);
     const P = fk(q, pat.front);
-    // anchor
     const anchor = pat.anchor || (pat.proc ? 'hip' : 'ground');
     const ax = pat.ax ?? 100, ay = pat.ay ?? GROUND;
+    const body = ['hip', 'neck', 'headTop', 'e1', 'w1', 'e2', 'w2', 'h1', 'h2', 'k1', 'k2', 'toeB1', 'toeB2', 'heelB1', 'heelB2'];
     let tx, ty;
-    const pts = Object.values(P);
-    if (anchor === 'ground') { tx = ax - P.hip[0]; ty = GROUND - Math.max(...pts.map(v => v[1])); }
+    if (anchor === 'ground') { tx = ax - P.hip[0]; ty = GROUND - Math.max(...body.map(k => P[k][1]), P.head[1] + 9); }
     else if (anchor === 'hip') { tx = ax; ty = pat.proc ? 92 : ay; }
-    else { const k = { foot1: 'f1', foot2: 'f2', hand1: 'w1' }[anchor]; tx = ax - P[k][0]; ty = ay - P[k][1]; }
+    else { const k = { foot1: 'sole1', foot2: 'sole2', hand1: 'h1' }[anchor]; tx = ax - P[k][0]; ty = ay - P[k][1]; }
     tx += q.dx; ty -= q.lift;
     if (pat.proc) tx = 92 + q.dx;
     for (const k in P) P[k] = [P[k][0] + tx, P[k][1] + ty];
-    if (pat.proc) { q._crank = [92 + q._crank[0], 92 + q._crank[1]]; }
+
+    const pts = [];                        // titik untuk menghitung bingkai (auto-zoom)
+    const mark = (...xy) => { for (let i = 0; i < xy.length; i += 2) pts.push([xy[i], xy[i + 1]]); };
+    const L = (x1, y1, x2, y2, cls) => { mark(x1, y1, x2, y2); return `<line x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}" class="${cls}"/>`; };
+    const Rc = (x, y, w, h, cls, rx = 2) => { w = Math.max(0, w); h = Math.max(0, h); mark(x, y, x + w, y + h); return `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="${rx}" class="${cls}"/>`; };
+    const C = (x, y, r, cls) => { mark(x - r, y - r, x + r, y + r); return `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" class="${cls}"/>`; };
+    const poly = (cs, cls) => { cs.forEach(c => mark(c[0], c[1])); return `<polygon points="${cs.map(c => f1(c[0]) + ',' + f1(c[1])).join(' ')}" class="${cls}"/>`; };
+    // balok dari A ke B dengan lebar w (ujung sedikit memanjang)
+    const block = (A, B, w, cls, ext = 1.5) => {
+      const dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, nx = -uy * w / 2, ny = ux * w / 2;
+      const a = [A[0] - ux * ext, A[1] - uy * ext], b = [B[0] + ux * ext, B[1] + uy * ext];
+      return poly([[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]], cls);
+    };
+    // kotak berputar: pusat c, arah atas angle, ukuran w×h
+    const box = (c, angle, w, h, cls, off = [0, 0]) => {
+      const up = vec(angle, 1), rt = vec(angle - 90, 1);
+      const cc = [c[0] + up[0] * off[1] + rt[0] * off[0], c[1] + up[1] * off[1] + rt[1] * off[0]];
+      return poly([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [cc[0] + rt[0] * i * w / 2 + up[0] * j * h / 2, cc[1] + rt[1] * i * w / 2 + up[1] * j * h / 2]), cls);
+    };
+
+    /* ---- alat peraga ---- */
     let back = '', fore = '';
-    const props = pat.props || [];
-    const W = (pat.proc ? [] : props);
-    W.forEach(pr => {
-      if (pr === 'bar') back += `<line x1="${P.w1[0] - 40}" y1="${P.w1[1]}" x2="${P.w1[0] + 40}" y2="${P.w1[1]}" class="prop thick"/><line x1="${P.w1[0] - 40}" y1="${P.w1[1]}" x2="${P.w1[0] - 40}" y2="${GROUND}" class="prop"/><line x1="${P.w1[0] + 40}" y1="${P.w1[1]}" x2="${P.w1[0] + 40}" y2="${GROUND}" class="prop"/>`;
-      if (pr === 'pbars') back += `<line x1="${P.w1[0] - 30}" y1="${P.w1[1]}" x2="${P.w1[0] + 30}" y2="${P.w1[1]}" class="prop thick"/><line x1="${P.w1[0] - 24}" y1="${P.w1[1]}" x2="${P.w1[0] - 24}" y2="${GROUND}" class="prop"/><line x1="${P.w1[0] + 24}" y1="${P.w1[1]}" x2="${P.w1[0] + 24}" y2="${GROUND}" class="prop"/>`;
-      if (pr === 'wall') back += `<rect x="${pat.wall}" y="10" width="6" height="${GROUND - 10}" class="propfill"/>`;
-      if (pr === 'box') { const [x, h, w] = pat.box; back += `<rect x="${x}" y="${GROUND - h}" width="${w}" height="${h}" rx="3" class="propfill"/>`; }
-      if (pr === 'bench') { const [x, y, w] = pat.bench; back += `<rect x="${x}" y="${y}" width="${w}" height="6" rx="3" class="propfill"/><line x1="${x + 6}" y1="${y}" x2="${x + 6}" y2="${GROUND}" class="prop"/><line x1="${x + w - 6}" y1="${y}" x2="${x + w - 6}" y2="${GROUND}" class="prop"/>`; }
-      if (pr === 'benchlong') back += `<rect x="${P.hip[0] - 50}" y="${P.hip[1] + 4}" width="80" height="6" rx="3" class="propfill"/><line x1="${P.hip[0] - 40}" y1="${P.hip[1] + 4}" x2="${P.hip[0] - 40}" y2="${GROUND}" class="prop"/><line x1="${P.hip[0] + 20}" y1="${P.hip[1] + 4}" x2="${P.hip[0] + 20}" y2="${GROUND}" class="prop"/>`;
-      if (pr === 'seat') back += `<rect x="${P.hip[0] - 16}" y="${P.hip[1] + 4}" width="30" height="6" rx="3" class="propfill"/><line x1="${P.hip[0]}" y1="${P.hip[1] + 4}" x2="${P.hip[0]}" y2="${GROUND}" class="prop"/><line x1="${P.hip[0] - 14}" y1="${P.hip[1] + 2}" x2="${P.hip[0] - 18}" y2="${P.hip[1] - 44}" class="prop thick"/>`;
-      if (pr === 'recline') back += `<line x1="${P.hip[0] + 6}" y1="${P.hip[1] + 6}" x2="${P.hip[0] - 34}" y2="${P.hip[1] - 30}" class="prop thick"/><line x1="${P.hip[0]}" y1="${P.hip[1] + 6}" x2="${P.hip[0]}" y2="${GROUND}" class="prop"/>`;
-      if (pr === 'mat') back += `<rect x="20" y="${GROUND - 2}" width="160" height="4" rx="2" class="mat"/>`;
-      if (pr === 'blocks') back += `<rect x="${P.w1[0] - 6}" y="${P.w1[1]}" width="12" height="${GROUND - P.w1[1]}" rx="2" class="propfill"/>`;
-      if (pr === 'cableup') back += `<line x1="${P.w1[0]}" y1="${P.w1[1]}" x2="${P.s1[0] + 6}" y2="8" class="cable"/><circle cx="${P.s1[0] + 6}" cy="8" r="4" class="propfill"/>`;
-      if (pr === 'cablefwd') back += `<line x1="${P.w1[0]}" y1="${P.w1[1]}" x2="186" y2="${P.w1[1] + 6}" class="cable"/><rect x="184" y="20" width="8" height="${GROUND - 20}" class="propfill"/>`;
-      if (pr === 'cablefwdhigh') back += `<line x1="${P.w1[0]}" y1="${P.w1[1]}" x2="186" y2="${P.neck[1] - 4}" class="cable"/><rect x="184" y="10" width="8" height="${GROUND - 10}" class="propfill"/>`;
-      if (pr === 'plate2') back += `<line x1="${P.f1[0] - 4}" y1="${P.f1[1] + 14}" x2="${P.f1[0] + 10}" y2="${P.f1[1] - 12}" class="prop thick"/>`;
-      if (pr === 'plate') fore += `<circle cx="${P.w1[0]}" cy="${P.w1[1]}" r="10" class="plate"/><circle cx="${P.w1[0]}" cy="${P.w1[1]}" r="2.5" class="propfill"/>`;
-      if (pr === 'db1') fore += `<rect x="${P.w1[0] - 8}" y="${P.w1[1] - 4}" width="16" height="8" rx="3" class="weight"/>` + `<rect x="${P.w2[0] - 8}" y="${P.w2[1] - 4}" width="16" height="8" rx="3" class="weight far"/>`;
-      if (pr === 'db2') fore += `<rect x="${P.w1[0] - 4}" y="${P.w1[1] - 7}" width="8" height="14" rx="3" class="weight"/><rect x="${P.w2[0] - 4}" y="${P.w2[1] - 7}" width="8" height="14" rx="3" class="weight"/>`;
-      if (pr === 'kb') fore += `<circle cx="${P.w1[0]}" cy="${P.w1[1] + 7}" r="7" class="weight"/><path d="M${P.w1[0] - 4} ${P.w1[1] + 2} Q${P.w1[0]} ${P.w1[1] - 6} ${P.w1[0] + 4} ${P.w1[1] + 2}" class="prop"/>`;
-      if (pr === 'handle') fore += `<circle cx="${P.w1[0]}" cy="${P.w1[1]}" r="3.5" class="weight"/>`;
-      if (pr === 'handle2') fore += `<circle cx="${P.w1[0]}" cy="${P.w1[1]}" r="3.5" class="weight"/><circle cx="${P.w2[0]}" cy="${P.w2[1]}" r="3.5" class="weight"/>`;
+    (pat.proc ? [] : pat.props || []).forEach(pr => {
+      const W = P.h1;
+      if (pr === 'bar') back += L(W[0] - 38, W[1], W[0] + 38, W[1], 'prop thick') + L(W[0] - 38, W[1], W[0] - 38, GROUND, 'prop') + L(W[0] + 38, W[1], W[0] + 38, GROUND, 'prop');
+      if (pr === 'pbars') back += L(W[0] - 28, W[1] + 2, W[0] + 28, W[1] + 2, 'prop thick') + L(W[0] - 22, W[1], W[0] - 22, GROUND, 'prop') + L(W[0] + 22, W[1], W[0] + 22, GROUND, 'prop');
+      if (pr === 'wall') back += Rc(pat.wall, 20, 7, GROUND - 20, 'propfill', 1);
+      if (pr === 'box') { const [x, h, w] = pat.box; back += Rc(x, GROUND - h, w, h, 'propfill', 3); }
+      if (pr === 'bench') { const [x, y, w] = pat.bench; back += Rc(x, y, w, 6, 'propfill', 3) + L(x + 6, y, x + 6, GROUND, 'prop') + L(x + w - 6, y, x + w - 6, GROUND, 'prop'); }
+      if (pr === 'benchlong') back += Rc(P.hip[0] - 50, P.hip[1] + 6, 80, 6, 'propfill', 3) + L(P.hip[0] - 40, P.hip[1] + 6, P.hip[0] - 40, GROUND, 'prop') + L(P.hip[0] + 20, P.hip[1] + 6, P.hip[0] + 20, GROUND, 'prop');
+      if (pr === 'seat') back += Rc(P.hip[0] - 16, P.hip[1] + 6, 30, 6, 'propfill', 3) + L(P.hip[0], P.hip[1] + 6, P.hip[0], GROUND, 'prop') + L(P.hip[0] - 15, P.hip[1] + 4, P.hip[0] - 19, P.hip[1] - 44, 'prop thick');
+      if (pr === 'recline') back += L(P.hip[0] + 6, P.hip[1] + 8, P.hip[0] - 34, P.hip[1] - 30, 'prop thick') + L(P.hip[0], P.hip[1] + 8, P.hip[0], GROUND, 'prop');
+      if (pr === 'blocks') back += Rc(W[0] - 6, W[1] + 3, 12, GROUND - W[1] - 3, 'propfill', 2);
+      if (pr === 'cableup') back += L(W[0], W[1], P.s1[0] + 6, P.neck[1] - 60, 'cable') + C(P.s1[0] + 6, P.neck[1] - 60, 4, 'propfill');
+      if (pr === 'cablefwd') back += L(W[0], W[1], P.hip[0] + 95, W[1] + 6, 'cable') + Rc(P.hip[0] + 93, P.neck[1] - 30, 8, GROUND - P.neck[1] + 30, 'propfill', 1);
+      if (pr === 'cablefwdhigh') back += L(W[0], W[1], P.hip[0] + 80, P.neck[1] - 4, 'cable') + Rc(P.hip[0] + 78, P.neck[1] - 30, 8, GROUND - P.neck[1] + 30, 'propfill', 1);
+      if (pr === 'plate2') back += L(P.toeB1[0] - 6, P.toeB1[1] + 14, P.toeB1[0] + 8, P.toeB1[1] - 14, 'prop thick');
+      if (pr === 'plate') fore += C(W[0], W[1], 11, 'plate') + C(W[0], W[1], 3, 'propfill');
+      if (pr === 'db1') fore += box(P.h2, 0, 16, 7, 'weight far') + box(P.h1, 0, 16, 7, 'weight');
+      if (pr === 'db2') fore += box(P.h1, 90, 16, 7, 'weight') + box(P.h2, 90, 16, 7, 'weight');
+      if (pr === 'kb') fore += C(W[0], W[1] + 9, 8, 'weight') + `<path d="M${f1(W[0] - 5)} ${f1(W[1] + 3)} Q${f1(W[0])} ${f1(W[1] - 5)} ${f1(W[0] + 5)} ${f1(W[1] + 3)}" class="prop"/>`;
+      if (pr === 'handle') fore += C(W[0], W[1], 4, 'weight');
+      if (pr === 'handle2') fore += C(W[0], W[1], 4, 'weight') + C(P.h2[0], P.h2[1], 4, 'weight');
     });
     if (pat.proc) {
-      const c = q._crank, rw = GROUND - 15;
-      const rear = [52, rw], front = [150, rw], seat = [P.hip[0] - (pat.proc === 'bikestand' ? q.dx : 0) - 2 + (pat.proc === 'bikestand' ? 0 : 0), 98], bar = [138, 72];
-      back += `<circle cx="${rear[0]}" cy="${rear[1]}" r="15" class="wheel"/><circle cx="${front[0]}" cy="${front[1]}" r="15" class="wheel"/>`
-        + pl([rear, c, seat, rear], 'prop thick') + pl([seat, [seat[0] + 4, seat[1] - 4]], 'prop thick') + pl([c, bar, front], 'prop thick') + `<rect x="${seat[0] - 9}" y="${seat[1] - 6}" width="16" height="4" rx="2" class="propfill"/>`
-        + `<circle cx="${c[0]}" cy="${c[1]}" r="5" class="propfill"/>`;
+      const c = [92 + q._crank[0], 92 + q._crank[1]], rw = GROUND - 15;
+      const rear = [50, rw], front = [152, rw], seat = [90, 98], bar = [140, 70];
+      back += C(rear[0], rear[1], 16, 'wheel') + C(front[0], front[1], 16, 'wheel')
+        + L(rear[0], rear[1], c[0], c[1], 'frame') + L(c[0], c[1], seat[0], seat[1], 'frame') + L(seat[0], seat[1], rear[0], rear[1], 'frame')
+        + L(c[0], c[1], bar[0], bar[1] + 6, 'frame') + L(seat[0], seat[1], bar[0], bar[1] + 6, 'frame') + L(bar[0], bar[1], front[0], front[1], 'frame')
+        + Rc(seat[0] - 10, seat[1] - 5, 18, 5, 'propfill', 2) + Rc(bar[0] - 2, bar[1] - 3, 12, 5, 'propfill', 2) + C(c[0], c[1], 5, 'propfill');
     }
-    // figur: anggota tubuh jauh → torso → anggota dekat
-    const torsoD = (() => { const m = [(P.hip[0] + P.neck[0]) / 2, (P.hip[1] + P.neck[1]) / 2]; const r = vec(q.t - 90, q.c * 1.6); return `M${P.hip[0].toFixed(1)} ${P.hip[1].toFixed(1)} Q${(m[0] + r[0]).toFixed(1)} ${(m[1] + r[1]).toFixed(1)} ${P.neck[0].toFixed(1)} ${P.neck[1].toFixed(1)}`; })();
-    const farCls = pat.front ? 'limb' : 'limb far';
-    let fig = pl([P.p2, P.k2, P.f2], farCls) + pl([P.s2, P.e2, P.w2], farCls);
-    if (pat.front) fig += ln(P.s1, P.s2, 'limb') + ln(P.p1, P.p2, 'limb');
-    fig += `<path d="${torsoD}" class="torso"/>`;
-    fig += pl([P.p1, P.k1, P.f1], 'limb') + pl([P.s1, P.e1, P.w1], 'limb');
-    fig += `<circle cx="${P.head[0].toFixed(1)}" cy="${P.head[1].toFixed(1)}" r="${RIG.head}" class="head"/>`;
-    if (!pat.front) { const e = add(P.head, vec(q.t + q.hd - 90, 3.5)); fig += `<circle cx="${e[0].toFixed(1)}" cy="${(e[1] - 0).toFixed(1)}" r="1.6" class="eye"/>`; }
-    return `<line x1="6" y1="${GROUND + 1}" x2="194" y2="${GROUND + 1}" class="ground"/>${back}${fig}${fore}`;
+
+    /* ---- figur ---- */
+    const ta = q.t, ha = q.t + q.hd;
+    const mid = (() => { const m = [(P.hip[0] + P.neck[0]) / 2, (P.hip[1] + P.neck[1]) / 2]; const r = vec(ta - 90, q.c * 1.6); return [m[0] + r[0], m[1] + r[1]]; })();
+    const arm = (s, e, w, h, fa, far) => `<g class="${far ? 'far' : ''}">${block(s, e, 8, 'vx-shirt')}${block(e, w, 6.5, 'vx-skin')}${box(h, fa + 180, 7, 7.5, 'vx-skin hand')}</g>`;
+    const leg = (pp, k, f, toeB, heelB, sh, an, far) => {
+      const dir = vec(sh + 90 + an, 1), dn = vec(sh + an, 1);
+      const heelT = [heelB[0] - dn[0] * 5, heelB[1] - dn[1] * 5], toeT = [toeB[0] - dn[0] * 5, toeB[1] - dn[1] * 5];
+      return `<g class="${far ? 'far' : ''}">${block(pp, k, 10, 'vx-pants')}${block(k, f, 8.5, 'vx-pants')}${poly([heelT, toeT, toeB, heelB], 'vx-shoe')}</g>`;
+    };
+    const headSvg = () => {
+      let h = box(P.head, ha, 17, 17, 'vx-skin head');
+      if (pat.front) {
+        h += box(P.head, ha, 17, 5, 'vx-hair', [0, 6]);
+        h += box(P.head, ha, 2.6, 3.4, 'vx-eye', [-3.6, 0.5]) + box(P.head, ha, 2.6, 3.4, 'vx-eye', [3.6, 0.5]);
+      } else {
+        h += box(P.head, ha, 17, 5, 'vx-hair', [0, 6]) + box(P.head, ha, 5, 13, 'vx-hair', [-6, 2]);
+        h += box(P.head, ha, 2.6, 3.6, 'vx-eye', [4.6, 0.8]) + box(P.head, ha, 2, 2, 'vx-mouth', [5.5, -4.5]);
+      }
+      return h;
+    };
+    const torso = block(P.hip, mid, 15, 'vx-shirt', 2) + block(mid, P.neck, 16, 'vx-shirt', 2) + block(P.hip, add(P.hip, vec(Math.atan2(mid[0] - P.hip[0], mid[1] - P.hip[1]) / D, 6)), 15.5, 'vx-pants', 2.5);
+    const neck = block(P.neck, add(P.neck, vec(ha, 5)), 6, 'vx-skin', 0);
+    let fig;
+    if (pat.front) {
+      fig = leg(P.p2, P.k2, P.f2, P.toeB2, P.heelB2, q.sh2, q.an2) + leg(P.p1, P.k1, P.f1, P.toeB1, P.heelB1, q.sh1, q.an1)
+        + torso + neck + headSvg() + arm(P.s2, P.e2, P.w2, P.h2, q.fa2) + arm(P.s1, P.e1, P.w1, P.h1, q.fa1);
+    } else {
+      fig = arm(P.s2, P.e2, P.w2, P.h2, q.fa2, true) + leg(P.p2, P.k2, P.f2, P.toeB2, P.heelB2, q.sh2, q.an2, true)
+        + torso + neck + headSvg() + leg(P.p1, P.k1, P.f1, P.toeB1, P.heelB1, q.sh1, q.an1) + arm(P.s1, P.e1, P.w1, P.h1, q.fa1);
+    }
+    const v = vb || [0, 0, 200, 160];
+    const groundSvg = `<rect x="${v[0] - 5}" y="${GROUND + 1}" width="${v[2] + 10}" height="${v[1] + v[3] - GROUND + 5}" class="floor"/><line x1="${v[0] - 5}" y1="${GROUND + 1}" x2="${v[0] + v[2] + 5}" y2="${GROUND + 1}" class="ground"/>`;
+    const mat = (pat.props || []).includes('mat') ? `<rect x="${v[0] + v[2] * 0.08}" y="${GROUND - 2}" width="${v[2] * 0.84}" height="4" rx="2" class="mat"/>` : '';
+    return { svg: groundSvg + back + mat + fig + fore, pts };
   }
 
-  function patOf(id) { return PAT[MAP[id]] || PAT.stand; }
+  /* Bingkai otomatis: gabungan semua frame agar gerakan tidak terpotong & tidak kekecilan */
+  const VB = {};
+  function viewBoxOf(name) {
+    if (VB[name]) return VB[name];
+    const pat = PAT[name];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = GROUND + 4;
+    for (let i = 0; i < 24; i++) frame(pat, i / 24).pts.forEach(([x, y]) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); });
+    const pad = 9; x0 -= pad; y0 -= pad; x1 += pad; y1 += 6;
+    let w = x1 - x0, h = y1 - y0;
+    const R = 1.25; // rasio 200:160
+    if (w / h > R) { const nh = w / R; y0 -= (nh - h) * 0.7; h = nh; } else { const nw = h * R; x0 -= (nw - w) / 2; w = nw; }
+    if (w < 120) { const k = 120 / w; x0 -= (w * k - w) / 2; y0 -= (h * k - h) * 0.85; w *= k; h *= k; }
+    return (VB[name] = [x0, y0, w, h]);
+  }
+
+  function nameOf(id) { return PAT[MAP[id]] ? MAP[id] : 'stand'; }
 
   /* ---------- API ---------- */
   const live = new Set();
   let raf = null, paused = false;
   function svg(id, { cls = '', animate = true, still = 0.5 } = {}) {
-    const pat = patOf(id);
-    return `<svg class="fig ${cls}" viewBox="0 0 200 160" data-fig="${id}" ${animate ? 'data-anim="1"' : ''} role="img" aria-label="Animasi gerakan">${frame(pat, still)}</svg>`;
+    const name = nameOf(id), vb = viewBoxOf(name);
+    return `<svg class="fig ${cls}" viewBox="${vb.map(f1).join(' ')}" data-fig="${id}" ${animate ? 'data-anim="1"' : ''} role="img" aria-label="Animasi gerakan">${frame(PAT[name], still, vb).svg}</svg>`;
   }
   function loop(ts) {
     raf = null;
     live.forEach(el => {
       if (!el.isConnected) { live.delete(el); return; }
       if (paused && el.closest('.player')) return;
-      const pat = patOf(el.dataset.fig);
-      const speed = Number(el.dataset.speed || 1);
-      el.innerHTML = frame(pat, ((ts * speed) % pat.ms) / pat.ms);
+      const name = nameOf(el.dataset.fig), pat = PAT[name];
+      el.innerHTML = frame(pat, (ts % pat.ms) / pat.ms, viewBoxOf(name)).svg;
     });
     if (live.size) raf = requestAnimationFrame(loop);
   }
